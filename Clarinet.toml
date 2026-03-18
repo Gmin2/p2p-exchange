@@ -1,0 +1,70 @@
+[project]
+name = "perp-exchange"
+description = "Decentralized perpetual futures exchange on Stacks"
+authors = []
+telemetry = true
+cache_dir = "./.cache"
+
+[repl.analysis]
+passes = ["check_checker"]
+check_checker = { trusted_sender = true, trusted_caller = true, callee_filter = true }
+
+[contracts.perp-errors]
+path = "contracts/perp-errors.clar"
+clarity_version = 4
+epoch = "latest"
+
+[contracts.perp-math]
+path = "contracts/perp-math.clar"
+clarity_version = 4
+epoch = "latest"
+
+[contracts.mock-oracle]
+path = "contracts/mock-oracle.clar"
+clarity_version = 4
+epoch = "latest"
+
+[contracts.perp-oracle]
+path = "contracts/perp-oracle.clar"
+clarity_version = 4
+epoch = "latest"
+
+[contracts.perp-vault-token]
+path = "contracts/perp-vault-token.clar"
+clarity_version = 4
+epoch = "latest"
+
+[contracts.perp-fee-manager]
+path = "contracts/perp-fee-manager.clar"
+clarity_version = 4
+epoch = "latest"
+
+[contracts.perp-vault]
+path = "contracts/perp-vault.clar"
+clarity_version = 4
+epoch = "latest"
+
+[contracts.perp-market]
+path = "contracts/perp-market.clar"
+clarity_version = 4
+epoch = "latest"
+
+[contracts.perp-funding]
+path = "contracts/perp-funding.clar"
+clarity_version = 4
+epoch = "latest"
+
+[contracts.perp-insurance]
+path = "contracts/perp-insurance.clar"
+clarity_version = 4
+epoch = "latest"
+
+[contracts.perp-liquidation]
+path = "contracts/perp-liquidation.clar"
+clarity_version = 4
+epoch = "latest"
+
+[contracts.perp-cross-margin]
+path = "contracts/perp-cross-margin.clar"
+clarity_version = 4
+epoch = "latest"
