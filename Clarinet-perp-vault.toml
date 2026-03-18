@@ -1,0 +1,27 @@
+[project]
+name = "perp-exchange"
+description = "Rendezvous manifest for perp-vault"
+authors = []
+telemetry = true
+cache_dir = "./.cache"
+
+[repl.analysis]
+passes = ["check_checker"]
+check_checker = { trusted_sender = true, trusted_caller = true, callee_filter = true }
+
+# perp-vault deps: perp-vault-token only
+# Excludes everything downstream (market, funding, liquidation, etc.)
+[contracts.perp-errors]
+path = "contracts/perp-errors.clar"
+clarity_version = 4
+epoch = "latest"
+
+[contracts.perp-vault-token]
+path = "contracts/perp-vault-token.clar"
+clarity_version = 4
+epoch = "latest"
+
+[contracts.perp-vault]
+path = "contracts/perp-vault.clar"
+clarity_version = 4
+epoch = "latest"

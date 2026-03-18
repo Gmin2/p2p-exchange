@@ -1,0 +1,52 @@
+[project]
+name = "perp-exchange"
+description = "Rendezvous manifest for perp-market"
+authors = []
+telemetry = true
+cache_dir = "./.cache"
+
+[repl.analysis]
+passes = ["check_checker"]
+check_checker = { trusted_sender = true, trusted_caller = true, callee_filter = true }
+
+# perp-market deps: perp-oracle -> mock-oracle, perp-vault -> perp-vault-token, perp-fee-manager
+# Excludes: perp-funding, perp-liquidation, perp-cross-margin, perp-insurance (downstream)
+[contracts.perp-errors]
+path = "contracts/perp-errors.clar"
+clarity_version = 4
+epoch = "latest"
+
+[contracts.perp-math]
+path = "contracts/perp-math.clar"
+clarity_version = 4
+epoch = "latest"
+
+[contracts.mock-oracle]
+path = "contracts/mock-oracle.clar"
+clarity_version = 4
+epoch = "latest"
+
+[contracts.perp-oracle]
+path = "contracts/perp-oracle.clar"
+clarity_version = 4
+epoch = "latest"
+
+[contracts.perp-vault-token]
+path = "contracts/perp-vault-token.clar"
+clarity_version = 4
+epoch = "latest"
+
+[contracts.perp-fee-manager]
+path = "contracts/perp-fee-manager.clar"
+clarity_version = 4
+epoch = "latest"
+
+[contracts.perp-vault]
+path = "contracts/perp-vault.clar"
+clarity_version = 4
+epoch = "latest"
+
+[contracts.perp-market]
+path = "contracts/perp-market.clar"
+clarity_version = 4
+epoch = "latest"

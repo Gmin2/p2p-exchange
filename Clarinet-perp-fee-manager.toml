@@ -1,0 +1,16 @@
+[project]
+name = "perp-exchange"
+description = "Rendezvous manifest for perp-fee-manager"
+authors = []
+telemetry = true
+cache_dir = "./.cache"
+
+[repl.analysis]
+passes = ["check_checker"]
+check_checker = { trusted_sender = true, trusted_caller = true, callee_filter = true }
+
+# perp-fee-manager has no contract-call? deps, so only itself is needed
+[contracts.perp-fee-manager]
+path = "contracts/perp-fee-manager.clar"
+clarity_version = 4
+epoch = "latest"
