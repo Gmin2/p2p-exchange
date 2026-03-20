@@ -2,6 +2,7 @@ import ReactLenis from 'lenis/react'
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { Navbar } from './components/navbar'
 import { ScrollBar } from './components/scrollbar'
+import { WalletProvider } from './lib/wallet-context'
 import Dashboard from './pages/Dashboard'
 import Docs from './pages/Docs'
 import Home from './pages/Home'
@@ -34,9 +35,11 @@ function AppLayout() {
 
 function App() {
   return (
-    <BrowserRouter>
-      <AppLayout />
-    </BrowserRouter>
+    <WalletProvider>
+      <BrowserRouter>
+        <AppLayout />
+      </BrowserRouter>
+    </WalletProvider>
   )
 }
 

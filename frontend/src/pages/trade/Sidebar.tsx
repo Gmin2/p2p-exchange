@@ -1,4 +1,7 @@
+import { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useWallet } from "../../lib/wallet-context";
 
 const oliveDim = "#4a5340";
 
@@ -13,6 +16,12 @@ const navItems = [
 export default function Sidebar() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { connected, connect, disconnect, shortAddress, stxBalance, isDevnet, devnetWallets, devnetWallet } = useWallet();
+  const [showPicker, setShowPicker] = useState(false);
+
+  const balanceStr = connected
+    ? `${(Number(stxBalance) / 1e6).toLocaleString(undefined, { maximumFractionDigits: 0 })}`
+    : null;
 
   return (
     <div
@@ -28,7 +37,6 @@ export default function Sidebar() {
         <span className="text-[10px] font-bold" style={{ color: "var(--color-surface)", fontFamily: "var(--font-display)" }}>P</span>
       </button>
 
-      {/* Divider */}
       <div className="mb-3 h-px w-5" style={{ backgroundColor: oliveDim + "30" }} />
 
       {/* Nav icons */}
@@ -47,10 +55,9 @@ export default function Sidebar() {
               title={item.label}
             >
               <item.icon />
-              {/* Tooltip */}
               <span
                 className="pointer-events-none absolute left-full ml-2 hidden whitespace-nowrap rounded px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider group-hover:block"
-                style={{ backgroundColor: "var(--color-surface)", color: "var(--color-olive)", border: `1px solid ${oliveDim}40` }}
+                style={{ backgroundColor: "var(--color-surface)", color: "var(--color-olive)", border: `1px solid ${oliveDim}40`, zIndex: 50 }}
               >
                 {item.label}
               </span>
@@ -60,19 +67,100 @@ export default function Sidebar() {
       </div>
 
       {/* Wallet at bottom */}
-      <button
-        className="flex h-9 w-9 items-center justify-center rounded-lg transition-colors"
-        style={{ color: "var(--color-olive-dim)" }}
-        title="Connect Wallet"
-      >
-        <WalletIcon />
-      </button>
+      <div className="relative">
+        {connected ? (
+          <button
+            onClick={() => setShowPicker(!showPicker)}
+            className="group relative flex h-9 w-9 items-center justify-center rounded-lg transition-colors"
+            style={{ color: "var(--color-success)", backgroundColor: "var(--color-success)" + "15" }}
+            title={`${devnetWallet?.label ?? shortAddress} | ${balanceStr} STX`}
+          >
+            <WalletIcon />
+            <span
+              className="pointer-events-none absolute left-full ml-2 hidden whitespace-nowrap rounded px-2 py-0.5 text-[9px] font-bold tracking-wider group-hover:block"
+              style={{ backgroundColor: "var(--color-surface)", color: "var(--color-olive)", border: `1px solid ${oliveDim}40`, zIndex: 50 }}
+            >
+              {devnetWallet?.label ?? shortAddress} &middot; {balanceStr} STX
+            </span>
+          </button>
+        ) : (
+          <button
+            onClick={() => isDevnet ? setShowPicker(!showPicker) : connect()}
+            className="group relative flex h-9 w-9 items-center justify-center rounded-lg transition-colors"
+            style={{ color: "var(--color-olive-dim)" }}
+            title="Connect Wallet"
+          >
+            <WalletIcon />
+            <span
+              className="pointer-events-none absolute left-full ml-2 hidden whitespace-nowrap rounded px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider group-hover:block"
+              style={{ backgroundColor: "var(--color-surface)", color: "var(--color-olive)", border: `1px solid ${oliveDim}40`, zIndex: 50 }}
+            >
+              Connect
+            </span>
+          </button>
+        )}
+
+        {/* Devnet wallet picker popup */}
+        <AnimatePresence>
+          {showPicker && (
+            <motion.div
+              initial={{ opacity: 0, x: -8, scale: 0.95 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              exit={{ opacity: 0, x: -8, scale: 0.95 }}
+              transition={{ duration: 0.15 }}
+              className="absolute bottom-0 left-full z-50 ml-2 w-56 overflow-hidden rounded-xl border"
+              style={{
+                borderColor: `${oliveDim}60`,
+                backgroundColor: "#0b100de6",
+                backdropFilter: "blur(16px)",
+                fontFamily: "var(--font-mono)",
+              }}
+            >
+              <div
+                className="px-3 py-2 text-[9px] font-bold uppercase tracking-[0.2em]"
+                style={{ color: "var(--color-olive-dim)", borderBottom: `1px solid ${oliveDim}30` }}
+              >
+                {connected ? "Switch wallet" : "Select wallet"}
+              </div>
+              {isDevnet && devnetWallets.map((w) => (
+                <button
+                  key={w.stxAddress}
+                  onClick={() => {
+                    connect(w);
+                    setShowPicker(false);
+                  }}
+                  className="flex w-full items-center justify-between px-3 py-2 text-left transition-colors hover:bg-white/5"
+                  style={{ backgroundColor: devnetWallet?.stxAddress === w.stxAddress ? "var(--color-brand)" + "10" : undefined }}
+                >
+                  <span className="text-[10px] font-bold" style={{ color: devnetWallet?.stxAddress === w.stxAddress ? "var(--color-brand)" : "var(--color-olive)" }}>
+                    {w.label}
+                  </span>
+                  <span className="text-[8px] tracking-wider" style={{ color: "var(--color-olive-dim)" }}>
+                    {w.stxAddress.slice(0, 6)}...
+                  </span>
+                </button>
+              ))}
+              {connected && (
+                <button
+                  onClick={() => {
+                    disconnect();
+                    setShowPicker(false);
+                  }}
+                  className="w-full border-t px-3 py-2 text-left text-[10px] font-bold uppercase tracking-wider transition-colors hover:bg-white/5"
+                  style={{ borderColor: `${oliveDim}30`, color: "#ef4444" }}
+                >
+                  Disconnect
+                </button>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }
 
-// ─── Slim icons (14px) ───────────────────────────────────────────
-
+// Slim icons (14px)
 function TradeIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none">

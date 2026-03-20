@@ -173,7 +173,10 @@
 )
 
 (define-read-only (get-available-liquidity)
-  (- (var-get total-deposits) (var-get reserved-amount))
+  (let ((total (var-get total-deposits))
+        (reserved (var-get reserved-amount)))
+    (if (>= total reserved) (- total reserved) u0)
+  )
 )
 
 (define-read-only (get-utilization-ratio)

@@ -2,7 +2,7 @@
 
 (define-constant DEPLOYER tx-sender)
 (define-constant SCALE u100000000)
-(define-constant MIN-COLLATERAL u10000000000) ;; $100 in 8-dec
+(define-constant MIN-COLLATERAL u10000000) ;; 10 STX in microSTX
 (define-constant MAX-POSITIONS-PER-USER u5)
 
 ;; Authorization for liquidation/funding contracts

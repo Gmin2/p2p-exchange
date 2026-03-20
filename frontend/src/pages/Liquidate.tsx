@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import Sidebar from "./trade/Sidebar";
 import { GradientCard } from "./dashboard/GradientCard";
+import WalletBadge from "../components/WalletBadge";
 
 const oliveDim = "#4a5340";
 
@@ -100,6 +101,8 @@ export default function Liquidate() {
             <span className="text-[9px]" style={{ color: "var(--color-olive-dim)" }}>
               Last: {new Date(lastRefresh).toLocaleTimeString()}
             </span>
+            <div className="h-3 w-px" style={{ backgroundColor: oliveDim + "30" }} />
+            <WalletBadge />
           </div>
         </div>
 

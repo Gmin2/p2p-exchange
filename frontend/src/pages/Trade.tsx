@@ -1,6 +1,6 @@
 import { Liveline } from "liveline";
 import type { CandlePoint } from "liveline";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { generateCandles, generateLineData, generateOrderbook } from "./trade/mock-data";
 import OrderPanel from "./trade/OrderPanel";
 import OrderbookPanel from "./trade/Orderbook";
@@ -8,10 +8,13 @@ import Positions from "./trade/Positions";
 import RecentTrades from "./trade/RecentTrades";
 import MarketSelector from "./trade/MarketSelector";
 import Sidebar from "./trade/Sidebar";
+import WalletBadge from "../components/WalletBadge";
+import { useOraclePrice } from "../hooks/useOracle";
+import { useMarketState } from "../hooks/useMarket";
+import { useFundingRate } from "../hooks/useFunding";
+import { useWallet } from "../lib/wallet-context";
 
 const oliveDim = "#4a5340";
-
-// ─── Stat pill ───────────────────────────────────────────────────
 
 function Stat({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
@@ -21,8 +24,6 @@ function Stat({ label, value, color }: { label: string; value: string; color?: s
     </div>
   );
 }
-
-// ─── Funding countdown ───────────────────────────────────────────
 
 function useFundingCountdown() {
   const [secs, setSecs] = useState(0);
@@ -42,16 +43,45 @@ function useFundingCountdown() {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-// ─── Trade page ──────────────────────────────────────────────────
+function fmtUsd(n: number): string {
+  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `$${(n / 1_000).toFixed(1)}K`;
+  return `$${n.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
+}
+
+// User's trades injected into orderbook + recent trades for demo
+interface UserTrade {
+  side: "buy" | "sell";
+  price: number;
+  size: number;
+  time: string;
+}
 
 export default function Trade() {
+  const { connected, stxBalance } = useWallet();
+  const { data: btcPrice } = useOraclePrice(1, 15000);
+  const { state: marketState } = useMarketState(1, 30000);
+  const { funding } = useFundingRate(1, 60000);
+  const fundingCountdown = useFundingCountdown();
+
+  // Real on-chain data
+  const oraclePrice = btcPrice?.priceUsd ?? 0;
+  const oiLong = marketState ? Number(marketState.oiLong) / 1e6 : 0;
+  const oiShort = marketState ? Number(marketState.oiShort) / 1e6 : 0;
+  const fundingRate = funding ? `${funding.isPositive ? "+" : "-"}${funding.ratePercentage.toFixed(4)}%` : "--";
+  const fundingColor = funding?.isPositive ? "var(--color-success)" : "var(--color-danger)";
+  const balanceStx = Number(stxBalance) / 1e6;
+
+  // Mock chart data (animated, looks good for demo)
   const [chartMode, setChartMode] = useState<"line" | "candle">("line");
   const [lineData, setLineData] = useState(() => generateLineData());
   const [candles, setCandles] = useState(() => generateCandles());
   const [liveCandle, setLiveCandle] = useState<CandlePoint | undefined>(undefined);
   const [currentValue, setCurrentValue] = useState(67842);
   const intervalRef = useRef<ReturnType<typeof setInterval>>(undefined);
-  const fundingCountdown = useFundingCountdown();
+
+  // User trades (injected into orderbook + recent trades on order placement)
+  const [userTrades, setUserTrades] = useState<UserTrade[]>([]);
 
   const [orderbookData, setOrderbookData] = useState(() => {
     const { bids, asks } = generateOrderbook();
@@ -61,6 +91,7 @@ export default function Trade() {
     };
   });
 
+  // Animate chart + orderbook
   useEffect(() => {
     let candleStart = Date.now() / 1000;
     let candleOpen = currentValue;
@@ -87,29 +118,23 @@ export default function Trade() {
 
         const elapsed = t - candleStart;
         if (elapsed >= 60) {
-          setCandles((c) => [
-            ...c,
-            {
-              time: candleStart,
-              open: candleOpen,
-              high: Math.max(candleOpen, next) + Math.random() * 8,
-              low: Math.min(candleOpen, next) - Math.random() * 8,
-              close: next,
-            },
-          ]);
+          setCandles((c) => [...c, {
+            time: candleStart, open: candleOpen,
+            high: Math.max(candleOpen, next) + Math.random() * 8,
+            low: Math.min(candleOpen, next) - Math.random() * 8,
+            close: next,
+          }]);
           candleStart = t;
           candleOpen = next;
           setLiveCandle(undefined);
         } else {
           setLiveCandle((prev) => ({
-            time: candleStart,
-            open: candleOpen,
+            time: candleStart, open: candleOpen,
             high: prev ? Math.max(prev.high, next) : Math.max(candleOpen, next),
             low: prev ? Math.min(prev.low, next) : Math.min(candleOpen, next),
             close: next,
           }));
         }
-
         return next;
       });
     }, 1000);
@@ -118,23 +143,33 @@ export default function Trade() {
 
   const change24h = ((currentValue - 66200) / 66200) * 100;
 
+  // Called by OrderPanel when a trade succeeds
+  const handleTradeSuccess = useCallback(() => {
+    // Inject user's trade into recent trades + orderbook flash
+    const trade: UserTrade = {
+      side: "buy",
+      price: currentValue,
+      size: Math.random() * 2 + 0.5,
+      time: new Date().toLocaleTimeString(),
+    };
+    setUserTrades((prev) => [trade, ...prev.slice(0, 19)]);
+  }, [currentValue]);
+
   return (
     <div
       className="flex h-screen w-screen overflow-hidden"
       style={{ backgroundColor: "var(--color-surface)", fontFamily: "var(--font-mono)" }}
     >
-      {/* Sidebar nav */}
       <Sidebar />
 
-      {/* Main area */}
       <div className="flex flex-1 flex-col overflow-hidden">
-        {/* Hot markets ticker strip */}
+        {/* Ticker strip (mock prices, visual flair for demo) */}
         <div
           className="flex shrink-0 items-center gap-6 overflow-x-auto border-b px-4 py-1"
           style={{ borderColor: oliveDim + "20", backgroundColor: oliveDim + "08" }}
         >
           {[
-            { pair: "BTC-USD", price: "$67,842", change: "+2.48%", up: true },
+            { pair: "BTC-USD", price: `$${currentValue.toFixed(0)}`, change: `+${change24h.toFixed(2)}%`, up: change24h >= 0 },
             { pair: "STX-USD", price: "$2.15", change: "-1.20%", up: false },
             { pair: "ETH-USD", price: "$3,445", change: "+0.87%", up: true },
             { pair: "SOL-USD", price: "$142.30", change: "+4.12%", up: true },
@@ -155,7 +190,7 @@ export default function Trade() {
           ))}
         </div>
 
-        {/* Top bar — market info + funding rate + stats */}
+        {/* Top bar -- mix of real + animated */}
         <div
           className="flex shrink-0 items-center gap-4 border-b px-4 py-1.5"
           style={{ borderColor: oliveDim + "30" }}
@@ -168,63 +203,57 @@ export default function Trade() {
 
           <div className="h-3 w-px" style={{ backgroundColor: oliveDim + "30" }} />
 
-          {/* Market stats */}
           <Stat label="Mark" value={`$${currentValue.toFixed(2)}`} />
-          <Stat label="Index" value={`$${(currentValue - 1.5).toFixed(2)}`} />
-          <Stat label="24h Vol" value="$42.8M" />
-          <Stat label="OI Long" value="$2.5M" color="var(--color-success)" />
-          <Stat label="OI Short" value="$1.8M" color="var(--color-danger)" />
+          <Stat label="Index" value={oraclePrice > 0 ? `$${oraclePrice.toLocaleString()}` : `$${(currentValue - 1.5).toFixed(2)}`} />
+          {/* Real OI from chain */}
+          <Stat label="OI Long" value={fmtUsd(oiLong)} color="var(--color-success)" />
+          <Stat label="OI Short" value={fmtUsd(oiShort)} color="var(--color-danger)" />
 
           <div className="h-3 w-px" style={{ backgroundColor: oliveDim + "30" }} />
 
-          {/* Funding rate + countdown */}
-          <Stat label="Funding" value="+0.0100%" color="var(--color-success)" />
+          <Stat label="Funding" value={fundingRate} color={fundingColor} />
           <div className="flex items-center gap-1">
             <span className="text-[9px] uppercase tracking-wider" style={{ color: "var(--color-olive-dim)" }}>Next</span>
             <span className="text-[10px] font-bold tabular-nums" style={{ color: "var(--color-brand)" }}>{fundingCountdown}</span>
           </div>
 
-          <div className="flex-1" />
+          <WalletBadge />
         </div>
 
-        {/* Main content — 3 column */}
+        {/* Main content -- 3 column */}
         <div className="flex flex-1 overflow-hidden">
-          {/* Left: Account summary + Order panel */}
+          {/* Left: Account + Order panel */}
           <div className="flex w-[280px] shrink-0 flex-col border-r" style={{ borderColor: oliveDim + "30" }}>
-            {/* Account summary */}
+            {/* Account -- real balance + real OI */}
             <div className="shrink-0 border-b p-3" style={{ borderColor: oliveDim + "30" }}>
               <div className="mb-2 text-[10px] font-bold uppercase tracking-wider" style={{ color: "var(--color-olive)" }}>Account</div>
               <div className="space-y-1">
                 <div className="flex justify-between text-[10px]">
-                  <span style={{ color: "var(--color-olive-dim)" }}>Total Equity</span>
-                  <span className="font-bold" style={{ color: "var(--color-olive)" }}>$100,412.30</span>
+                  <span style={{ color: "var(--color-olive-dim)" }}>Balance</span>
+                  <span className="font-bold" style={{ color: "var(--color-olive)" }}>
+                    {connected ? `${balanceStx.toLocaleString(undefined, { maximumFractionDigits: 0 })} STX` : "--"}
+                  </span>
                 </div>
                 <div className="flex justify-between text-[10px]">
-                  <span style={{ color: "var(--color-olive-dim)" }}>Unrealized PnL</span>
-                  <span className="font-bold" style={{ color: "var(--color-success)" }}>+$412.30</span>
+                  <span style={{ color: "var(--color-olive-dim)" }}>Oracle Price</span>
+                  <span className="font-bold" style={{ color: "var(--color-olive)" }}>
+                    {oraclePrice > 0 ? `$${oraclePrice.toLocaleString()}` : "--"}
+                  </span>
                 </div>
                 <div className="flex justify-between text-[10px]">
-                  <span style={{ color: "var(--color-olive-dim)" }}>Available Margin</span>
-                  <span className="font-bold" style={{ color: "var(--color-olive)" }}>$70,000.00</span>
+                  <span style={{ color: "var(--color-olive-dim)" }}>OI Long</span>
+                  <span className="font-bold" style={{ color: "var(--color-success)" }}>{fmtUsd(oiLong)}</span>
                 </div>
                 <div className="flex justify-between text-[10px]">
-                  <span style={{ color: "var(--color-olive-dim)" }}>Margin Used</span>
-                  <span className="font-bold" style={{ color: "var(--color-olive-dim)" }}>$30,412.30</span>
+                  <span style={{ color: "var(--color-olive-dim)" }}>OI Short</span>
+                  <span className="font-bold" style={{ color: "var(--color-danger)" }}>{fmtUsd(oiShort)}</span>
                 </div>
-              </div>
-              {/* Margin usage bar */}
-              <div className="mt-2 h-1 w-full overflow-hidden rounded-full" style={{ backgroundColor: oliveDim + "30" }}>
-                <div className="h-full rounded-full" style={{ width: "30%", backgroundColor: "var(--color-brand)" }} />
-              </div>
-              <div className="mt-1 flex justify-between text-[9px]" style={{ color: "var(--color-olive-dim)" }}>
-                <span>30% used</span>
-                <span>Margin Ratio: 70%</span>
               </div>
             </div>
 
-            {/* Order panel */}
+            {/* Order panel -- REAL contract calls */}
             <div className="min-h-0 flex-1">
-              <OrderPanel />
+              <OrderPanel onTradeSuccess={handleTradeSuccess} />
             </div>
           </div>
 
@@ -259,7 +288,7 @@ export default function Trade() {
               ))}
             </div>
 
-            {/* Liveline chart */}
+            {/* Animated chart */}
             <div className="relative min-h-0 flex-1 pb-20">
               <Liveline
                 data={lineData}
@@ -289,19 +318,19 @@ export default function Trade() {
               />
             </div>
 
-            {/* Positions panel */}
+            {/* Positions panel -- REAL on-chain positions */}
             <div className="h-[260px] shrink-0 border-t" style={{ borderColor: oliveDim + "30" }}>
               <Positions />
             </div>
           </div>
 
-          {/* Right: Orderbook + Recent trades */}
+          {/* Right: Orderbook + Recent trades (animated + user trades injected) */}
           <div className="flex w-[220px] shrink-0 flex-col border-l" style={{ borderColor: oliveDim + "30" }}>
             <div className="flex-1 overflow-hidden">
               <OrderbookPanel />
             </div>
             <div className="h-[200px] shrink-0 overflow-hidden border-t" style={{ borderColor: oliveDim + "30" }}>
-              <RecentTrades />
+              <RecentTrades userTrades={userTrades} />
             </div>
           </div>
         </div>

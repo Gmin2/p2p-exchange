@@ -68,11 +68,6 @@ plan:
       path: contracts/mock-oracle.clar
       clarity-version: 4
     - transaction-type: emulated-contract-publish
-      contract-name: perp-errors
-      emulated-sender: ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM
-      path: contracts/perp-errors.clar
-      clarity-version: 4
-    - transaction-type: emulated-contract-publish
       contract-name: perp-fee-manager
       emulated-sender: ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM
       path: contracts/perp-fee-manager.clar
@@ -96,6 +91,31 @@ plan:
       contract-name: perp-market
       emulated-sender: ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM
       path: contracts/perp-market.clar
+      clarity-version: 4
+    - transaction-type: emulated-contract-publish
+      contract-name: perp-cross-margin
+      emulated-sender: ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM
+      path: contracts/perp-cross-margin.clar
+      clarity-version: 4
+    - transaction-type: emulated-contract-publish
+      contract-name: perp-errors
+      emulated-sender: ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM
+      path: contracts/perp-errors.clar
+      clarity-version: 4
+    - transaction-type: emulated-contract-publish
+      contract-name: perp-funding
+      emulated-sender: ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM
+      path: contracts/perp-funding.clar
+      clarity-version: 4
+    - transaction-type: emulated-contract-publish
+      contract-name: perp-insurance
+      emulated-sender: ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM
+      path: contracts/perp-insurance.clar
+      clarity-version: 4
+    - transaction-type: emulated-contract-publish
+      contract-name: perp-liquidation
+      emulated-sender: ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM
+      path: contracts/perp-liquidation.clar
       clarity-version: 4
     - transaction-type: emulated-contract-publish
       contract-name: perp-math

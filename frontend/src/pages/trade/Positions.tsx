@@ -1,46 +1,75 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useState } from "react";
+import { useUserPositions, useTradeActions } from "../../hooks/useMarket";
+import { useOraclePrice } from "../../hooks/useOracle";
+import { useWallet } from "../../lib/wallet-context";
+import { getTradeHistory, type TradeEntry } from "../../lib/trade-history";
 
 const oliveDim = "#4a5340";
 
-const tabs = ["Positions", "Open Orders", "Order History", "Trades"];
+const tabs = ["Positions", "Order History", "Trades"];
 
-const mockPositions = [
-  { id: 1, market: "BTC-USD", side: "Long", size: "$25,000", entry: "$67,500", mark: "$67,842", pnl: "+$342.50", margin: "5x", liq: "$54,000" },
-  { id: 2, market: "STX-USD", side: "Short", size: "$5,000", entry: "$2.15", mark: "$2.12", pnl: "+$69.80", margin: "10x", liq: "$2.37" },
-];
-
-const mockOrders = [
-  { id: 1, market: "BTC-USD", type: "Limit", side: "Long", price: "$66,000", size: "$10,000", filled: "0%", time: "10:22" },
-  { id: 2, market: "STX-USD", type: "Stop", side: "Short", price: "$2.30", size: "$3,000", filled: "0%", time: "10:18" },
-];
-
-const mockOrderHistory = [
-  { market: "BTC-USD", type: "Market", side: "Long", size: "$25,000", price: "$67,500", status: "Filled", time: "10:15" },
-  { market: "STX-USD", type: "Limit", side: "Short", size: "$5,000", price: "$2.15", status: "Filled", time: "09:42" },
-  { market: "BTC-USD", type: "Limit", side: "Long", size: "$8,000", price: "$65,000", status: "Cancelled", time: "08:55" },
-];
-
-const mockTrades = Array.from({ length: 32 }, (_, i) => ({
-  market: i % 3 === 0 ? "STX" : "BTC",
-  side: i % 2 === 0 ? "Long" : "Short",
-  size: `$${(Math.random() * 20000 + 1000).toFixed(0)}`,
-  price: i % 3 === 0 ? `$${(2 + Math.random() * 0.3).toFixed(2)}` : `$${(67000 + Math.random() * 1000).toFixed(0)}`,
-  fee: `$${(Math.random() * 10 + 0.5).toFixed(2)}`,
-  time: new Date(Date.now() - i * 180000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-}));
-
-function Badge({ text, color }: { text: string; color: string }) {
+function EmptyState({ message }: { message: string }) {
   return (
-    <span className="rounded px-1 py-0.5 text-[9px] font-bold uppercase" style={{ color, backgroundColor: color + "15" }}>
-      {text}
-    </span>
+    <div className="flex items-center justify-center py-10">
+      <span className="text-[10px]" style={{ color: "var(--color-olive-dim)" }}>{message}</span>
+    </div>
   );
+}
+
+function fmtTime(ts: number) {
+  return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
 export default function Positions() {
   const [activeTab, setActiveTab] = useState(0);
-  const counts = [mockPositions.length, mockOrders.length, mockOrderHistory.length, mockTrades.length];
+  const { connected, stxAddress } = useWallet();
+  const { positions, refetch } = useUserPositions(30000);
+  const { closePosition, pending } = useTradeActions();
+  const { data: btcPrice } = useOraclePrice(1, 10000);
+  const [closingId, setClosingId] = useState<number | null>(null);
+
+  const currentPrice = btcPrice?.price ?? 0n;
+  const currentPriceUsd = btcPrice?.priceUsd ?? 0;
+
+  // Trade history from localStorage
+  const history = connected ? getTradeHistory(stxAddress ?? undefined) : [];
+  const orderHistory = history.filter((e) => e.type === "open");
+  const tradeHistory = history.filter((e) => e.type === "close");
+
+  const handleClose = async (pos: typeof positions[0]) => {
+    setClosingId(pos.positionId);
+    try {
+      await closePosition(pos.positionId, {
+        market: pos.marketId === 1 ? "BTC-USD" : "STX-USD",
+        side: pos.isLong ? "Long" : "Short",
+        size: Number(pos.size) / 1e8,
+        entryPrice: Number(pos.entryPrice) / 1e8,
+        exitPrice: currentPriceUsd,
+      });
+      refetch();
+    } catch (e) {
+      console.error("Close failed:", e);
+    } finally {
+      setClosingId(null);
+    }
+  };
+
+  function calcPnl(pos: typeof positions[0]) {
+    if (currentPrice === 0n) return { value: 0, negative: false };
+    const size = Number(pos.size); // microSTX
+    const entry = Number(pos.entryPrice); // 8-dec
+    const current = Number(currentPrice); // 8-dec
+    if (pos.isLong) {
+      const pnl = (size * (current - entry)) / entry; // result in microSTX
+      return { value: Math.abs(pnl) / 1e6, negative: pnl < 0 }; // display in STX
+    } else {
+      const pnl = (size * (entry - current)) / entry;
+      return { value: Math.abs(pnl) / 1e6, negative: pnl < 0 };
+    }
+  }
+
+  const counts = [positions.length, orderHistory.length, tradeHistory.length];
 
   return (
     <div className="flex h-full flex-col" style={{ fontFamily: "var(--font-mono)" }}>
@@ -65,138 +94,160 @@ export default function Positions() {
         ))}
       </div>
 
-      {/* Scrollable table content */}
+      {/* Content */}
       <div className="min-h-0 flex-1 overflow-auto">
         <AnimatePresence mode="wait">
-          {/* ── Positions ── */}
+          {/* Positions (real on-chain) */}
           {activeTab === 0 && (
-            <motion.table key="pos" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="w-full text-[10px]">
-              <thead>
-                <tr style={{ color: "var(--color-olive-dim)" }}>
-                  <th className="sticky top-0 px-3 py-1.5 text-left font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Market</th>
-                  <th className="sticky top-0 px-2 py-1.5 text-left font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Side</th>
-                  <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Size</th>
-                  <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Entry</th>
-                  <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Mark</th>
-                  <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>PnL</th>
-                  <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Lev</th>
-                  <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Liq</th>
-                  <th className="sticky top-0 px-3 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}></th>
-                </tr>
-              </thead>
-              <tbody>
-                {mockPositions.map((p) => (
-                  <tr key={p.id} className="transition-colors hover:bg-[#4a534015]">
-                    <td className="px-3 py-1.5 font-bold" style={{ color: "var(--color-olive)" }}>{p.market}</td>
-                    <td className="px-2 py-1.5"><Badge text={p.side} color={p.side === "Long" ? "var(--color-success)" : "var(--color-danger)"} /></td>
-                    <td className="px-2 py-1.5 text-right" style={{ color: "var(--color-olive)" }}>{p.size}</td>
-                    <td className="px-2 py-1.5 text-right" style={{ color: "var(--color-olive)" }}>{p.entry}</td>
-                    <td className="px-2 py-1.5 text-right" style={{ color: "var(--color-olive)" }}>{p.mark}</td>
-                    <td className="px-2 py-1.5 text-right font-bold" style={{ color: p.pnl.startsWith("+") ? "var(--color-success)" : "var(--color-danger)" }}>{p.pnl}</td>
-                    <td className="px-2 py-1.5 text-right" style={{ color: "var(--color-olive-dim)" }}>{p.margin}</td>
-                    <td className="px-2 py-1.5 text-right" style={{ color: "var(--color-olive-dim)" }}>{p.liq}</td>
-                    <td className="px-3 py-1.5 text-right">
-                      <button className="rounded px-2 py-0.5 text-[9px] font-bold uppercase hover:text-[var(--color-brand)]" style={{ color: "var(--color-olive-dim)", backgroundColor: oliveDim + "20" }}>Close</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </motion.table>
+            <motion.div key="pos" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              {!connected ? (
+                <EmptyState message="Connect wallet to view positions" />
+              ) : positions.length === 0 ? (
+                <EmptyState message="No open positions" />
+              ) : (
+                <table className="w-full text-[10px]">
+                  <thead>
+                    <tr style={{ color: "var(--color-olive-dim)" }}>
+                      <th className="sticky top-0 px-3 py-1.5 text-left font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Market</th>
+                      <th className="sticky top-0 px-2 py-1.5 text-left font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Side</th>
+                      <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Size</th>
+                      <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Entry</th>
+                      <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Mark</th>
+                      <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>PnL</th>
+                      <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Lev</th>
+                      <th className="sticky top-0 px-3 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {positions.map((p) => {
+                      const pnl = calcPnl(p);
+                      const sizeUsd = Number(p.size) / 1e6; // microSTX
+                      const entryUsd = Number(p.entryPrice) / 1e8; // 8-dec oracle price
+                      const lev = Number(p.leverage) / 1e8;
+                      const isClosing = closingId === p.positionId;
+
+                      return (
+                        <tr key={p.positionId} className="transition-colors hover:bg-[#4a534015]">
+                          <td className="px-3 py-1.5 font-bold" style={{ color: "var(--color-olive)" }}>
+                            {p.marketId === 1 ? "BTC-USD" : "STX-USD"}
+                          </td>
+                          <td className="px-2 py-1.5">
+                            <Badge text={p.isLong ? "Long" : "Short"} color={p.isLong ? "var(--color-success)" : "var(--color-danger)"} />
+                          </td>
+                          <td className="px-2 py-1.5 text-right" style={{ color: "var(--color-olive)" }}>
+                            ${sizeUsd.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                          </td>
+                          <td className="px-2 py-1.5 text-right" style={{ color: "var(--color-olive)" }}>
+                            ${entryUsd.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                          </td>
+                          <td className="px-2 py-1.5 text-right" style={{ color: "var(--color-olive)" }}>
+                            ${currentPriceUsd.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                          </td>
+                          <td className="px-2 py-1.5 text-right font-bold" style={{ color: pnl.negative ? "var(--color-danger)" : "var(--color-success)" }}>
+                            {pnl.negative ? "-" : "+"}${pnl.value.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                          </td>
+                          <td className="px-2 py-1.5 text-right" style={{ color: "var(--color-olive-dim)" }}>
+                            {lev.toFixed(1)}x
+                          </td>
+                          <td className="px-3 py-1.5 text-right">
+                            <button
+                              onClick={() => handleClose(p)}
+                              disabled={pending || isClosing}
+                              className="rounded px-2 py-0.5 text-[9px] font-bold uppercase hover:text-[var(--color-brand)] disabled:opacity-50"
+                              style={{ color: "var(--color-olive-dim)", backgroundColor: oliveDim + "20" }}
+                            >
+                              {isClosing ? "..." : "Close"}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+            </motion.div>
           )}
 
-          {/* ── Open Orders ── */}
+          {/* Order History (opens from localStorage) */}
           {activeTab === 1 && (
-            <motion.table key="orders" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="w-full text-[10px]">
-              <thead>
-                <tr style={{ color: "var(--color-olive-dim)" }}>
-                  <th className="sticky top-0 px-3 py-1.5 text-left font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Market</th>
-                  <th className="sticky top-0 px-2 py-1.5 text-left font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Type</th>
-                  <th className="sticky top-0 px-2 py-1.5 text-left font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Side</th>
-                  <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Price</th>
-                  <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Size</th>
-                  <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Filled</th>
-                  <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Time</th>
-                  <th className="sticky top-0 px-3 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}></th>
-                </tr>
-              </thead>
-              <tbody>
-                {mockOrders.map((o) => (
-                  <tr key={o.id} className="transition-colors hover:bg-[#4a534015]">
-                    <td className="px-3 py-1.5 font-bold" style={{ color: "var(--color-olive)" }}>{o.market}</td>
-                    <td className="px-2 py-1.5" style={{ color: "var(--color-olive-dim)" }}>{o.type}</td>
-                    <td className="px-2 py-1.5"><Badge text={o.side} color={o.side === "Long" ? "var(--color-success)" : "var(--color-danger)"} /></td>
-                    <td className="px-2 py-1.5 text-right" style={{ color: "var(--color-olive)" }}>{o.price}</td>
-                    <td className="px-2 py-1.5 text-right" style={{ color: "var(--color-olive)" }}>{o.size}</td>
-                    <td className="px-2 py-1.5 text-right" style={{ color: "var(--color-olive-dim)" }}>{o.filled}</td>
-                    <td className="px-2 py-1.5 text-right" style={{ color: "var(--color-olive-dim)" }}>{o.time}</td>
-                    <td className="px-3 py-1.5 text-right">
-                      <button className="rounded px-2 py-0.5 text-[9px] font-bold uppercase hover:text-[var(--color-danger)]" style={{ color: "var(--color-olive-dim)", backgroundColor: oliveDim + "20" }}>Cancel</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </motion.table>
+            <motion.div key="hist" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              {orderHistory.length === 0 ? (
+                <EmptyState message={connected ? "No order history yet" : "Connect wallet"} />
+              ) : (
+                <HistoryTable entries={orderHistory} showPnl={false} />
+              )}
+            </motion.div>
           )}
 
-          {/* ── Order History ── */}
+          {/* Trades (closes from localStorage) */}
           {activeTab === 2 && (
-            <motion.table key="hist" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="w-full text-[10px]">
-              <thead>
-                <tr style={{ color: "var(--color-olive-dim)" }}>
-                  <th className="sticky top-0 px-3 py-1.5 text-left font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Market</th>
-                  <th className="sticky top-0 px-2 py-1.5 text-left font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Type</th>
-                  <th className="sticky top-0 px-2 py-1.5 text-left font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Side</th>
-                  <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Size</th>
-                  <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Price</th>
-                  <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Status</th>
-                  <th className="sticky top-0 px-3 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Time</th>
-                </tr>
-              </thead>
-              <tbody>
-                {mockOrderHistory.map((h, i) => (
-                  <tr key={i} className="transition-colors hover:bg-[#4a534015]">
-                    <td className="px-3 py-1.5 font-bold" style={{ color: "var(--color-olive)" }}>{h.market}</td>
-                    <td className="px-2 py-1.5" style={{ color: "var(--color-olive-dim)" }}>{h.type}</td>
-                    <td className="px-2 py-1.5"><Badge text={h.side} color={h.side === "Long" ? "var(--color-success)" : "var(--color-danger)"} /></td>
-                    <td className="px-2 py-1.5 text-right" style={{ color: "var(--color-olive)" }}>{h.size}</td>
-                    <td className="px-2 py-1.5 text-right" style={{ color: "var(--color-olive)" }}>{h.price}</td>
-                    <td className="px-2 py-1.5 text-right"><Badge text={h.status} color={h.status === "Filled" ? "var(--color-success)" : "var(--color-olive-dim)"} /></td>
-                    <td className="px-3 py-1.5 text-right" style={{ color: "var(--color-olive-dim)" }}>{h.time}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </motion.table>
-          )}
-
-          {/* ── Trade History ── */}
-          {activeTab === 3 && (
-            <motion.table key="trades" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="w-full text-[10px]">
-              <thead>
-                <tr style={{ color: "var(--color-olive-dim)" }}>
-                  <th className="sticky top-0 px-3 py-1.5 text-left font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Market</th>
-                  <th className="sticky top-0 px-2 py-1.5 text-left font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Side</th>
-                  <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Size</th>
-                  <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Price</th>
-                  <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Fee</th>
-                  <th className="sticky top-0 px-3 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Time</th>
-                </tr>
-              </thead>
-              <tbody>
-                {mockTrades.map((t, i) => (
-                  <tr key={i} className="transition-colors hover:bg-[#4a534015]">
-                    <td className="px-3 py-1.5 font-bold" style={{ color: "var(--color-olive)" }}>{t.market}</td>
-                    <td className="px-2 py-1.5"><Badge text={t.side} color={t.side === "Long" ? "var(--color-success)" : "var(--color-danger)"} /></td>
-                    <td className="px-2 py-1.5 text-right" style={{ color: "var(--color-olive)" }}>{t.size}</td>
-                    <td className="px-2 py-1.5 text-right" style={{ color: "var(--color-olive)" }}>{t.price}</td>
-                    <td className="px-2 py-1.5 text-right" style={{ color: "var(--color-olive-dim)" }}>{t.fee}</td>
-                    <td className="px-3 py-1.5 text-right" style={{ color: "var(--color-olive-dim)" }}>{t.time}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </motion.table>
+            <motion.div key="trades" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              {tradeHistory.length === 0 ? (
+                <EmptyState message={connected ? "No trades yet" : "Connect wallet"} />
+              ) : (
+                <HistoryTable entries={tradeHistory} showPnl={true} />
+              )}
+            </motion.div>
           )}
         </AnimatePresence>
       </div>
     </div>
+  );
+}
+
+function HistoryTable({ entries, showPnl }: { entries: TradeEntry[]; showPnl: boolean }) {
+  return (
+    <table className="w-full text-[10px]">
+      <thead>
+        <tr style={{ color: "var(--color-olive-dim)" }}>
+          <th className="sticky top-0 px-3 py-1.5 text-left font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Market</th>
+          <th className="sticky top-0 px-2 py-1.5 text-left font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Type</th>
+          <th className="sticky top-0 px-2 py-1.5 text-left font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Side</th>
+          <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Size</th>
+          <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Price</th>
+          <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Fee</th>
+          {showPnl && <th className="sticky top-0 px-2 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>PnL</th>}
+          <th className="sticky top-0 px-3 py-1.5 text-right font-medium" style={{ backgroundColor: "var(--color-surface)" }}>Time</th>
+        </tr>
+      </thead>
+      <tbody>
+        {entries.map((e) => (
+          <tr key={e.id} className="transition-colors hover:bg-[#4a534015]">
+            <td className="px-3 py-1.5 font-bold" style={{ color: "var(--color-olive)" }}>{e.market}</td>
+            <td className="px-2 py-1.5">
+              <Badge text={e.type === "open" ? "Open" : "Close"} color={e.type === "open" ? "var(--color-brand)" : "var(--color-olive-dim)"} />
+            </td>
+            <td className="px-2 py-1.5">
+              <Badge text={e.side} color={e.side === "Long" ? "var(--color-success)" : "var(--color-danger)"} />
+            </td>
+            <td className="px-2 py-1.5 text-right" style={{ color: "var(--color-olive)" }}>
+              ${e.size.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+            </td>
+            <td className="px-2 py-1.5 text-right" style={{ color: "var(--color-olive)" }}>
+              ${e.price.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+            </td>
+            <td className="px-2 py-1.5 text-right" style={{ color: "var(--color-olive-dim)" }}>
+              ${e.fee.toFixed(2)}
+            </td>
+            {showPnl && (
+              <td className="px-2 py-1.5 text-right font-bold" style={{ color: (e.pnl ?? 0) >= 0 ? "var(--color-success)" : "var(--color-danger)" }}>
+                {(e.pnl ?? 0) >= 0 ? "+" : ""}${(e.pnl ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+              </td>
+            )}
+            <td className="px-3 py-1.5 text-right" style={{ color: "var(--color-olive-dim)" }}>
+              {fmtTime(e.time)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function Badge({ text, color }: { text: string; color: string }) {
+  return (
+    <span className="rounded px-1 py-0.5 text-[9px] font-bold uppercase" style={{ color, backgroundColor: color + "15" }}>
+      {text}
+    </span>
   );
 }

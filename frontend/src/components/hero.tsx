@@ -4,12 +4,9 @@ import { useNavigate } from "react-router-dom";
 
 // ─── Config ──────────────────────────────────────────────────────
 
-const mono = "var(--font-mono)";
 const olive = "#7d8b69";
 const oliveDim = "#4a5340";
 const orange = "#FC6432";
-const orangeLight = "#FF8A5C";
-const bg = "#0b100d";
 
 const ease = [0.23, 1, 0.32, 1] as const;
 

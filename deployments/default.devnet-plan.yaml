@@ -38,14 +38,14 @@ plan:
     - transaction-type: contract-publish
       contract-name: perp-vault
       expected-sender: ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM
-      cost: 72710
+      cost: 73560
       path: contracts/perp-vault.clar
       anchor-block-only: true
       clarity-version: 4
     - transaction-type: contract-publish
       contract-name: perp-market
       expected-sender: ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM
-      cost: 116420
+      cost: 115690
       path: contracts/perp-market.clar
       anchor-block-only: true
       clarity-version: 4

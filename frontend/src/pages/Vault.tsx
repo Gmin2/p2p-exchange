@@ -2,6 +2,7 @@ import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import Sidebar from "./trade/Sidebar";
 import { GradientCard } from "./dashboard/GradientCard";
+import WalletBadge from "../components/WalletBadge";
 
 const oliveDim = "#4a5340";
 
@@ -137,11 +138,7 @@ export default function Vault() {
               <div className="h-3 w-px" style={{ backgroundColor: oliveDim + "30" }} />
               <span className="text-[10px]" style={{ color: "var(--color-olive-dim)" }}>LP Deposit & Withdraw</span>
             </div>
-            <div className="flex items-center gap-2 rounded-lg px-3 py-1.5" style={{ backgroundColor: oliveDim + "15" }}>
-              <span className="text-[10px] font-bold" style={{ color: "var(--color-olive)" }}>SP2J...K4M8</span>
-              <div className="h-3 w-px" style={{ backgroundColor: oliveDim + "30" }} />
-              <span className="text-[9px]" style={{ color: "var(--color-olive-dim)" }}>100,000 STX</span>
-            </div>
+            <WalletBadge />
           </div>
 
           {/* Scrollable content */}

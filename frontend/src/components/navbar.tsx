@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 import { type ReactNode, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useWallet } from "../lib/wallet-context";
 
 
 // Hex values only for alpha-suffix patterns (e.g. `${oliveDim}40`)
@@ -134,6 +135,12 @@ const Navbar = () => {
   const navigate = useNavigate();
   const selected = tabs.findIndex((t) => t.path === location.pathname);
   const [hovered, setHovered] = useState<number | null>(null);
+  const { connected, connect, disconnect, shortAddress, stxBalance, isDevnet, devnetWallets, devnetWallet } = useWallet();
+  const [showWalletPicker, setShowWalletPicker] = useState(false);
+
+  const formattedBalance = connected
+    ? `${(Number(stxBalance) / 1_000_000).toLocaleString(undefined, { maximumFractionDigits: 0 })} STX`
+    : null;
 
   return (
     <MotionConfig transition={spring}>
@@ -238,24 +245,119 @@ const Navbar = () => {
           })}
         </motion.div>
 
-        {/* Right side — connect wallet */}
-        <motion.button
-          className="flex items-center gap-2 rounded-2xl border px-5 py-2 text-xs font-bold uppercase tracking-[0.15em] transition-[transform,background-color,color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.97]"
-          style={{
-            borderColor: "var(--color-brand)",
-            color: "var(--color-surface)",
-            backgroundColor: "var(--color-brand)",
-            fontFamily: "var(--font-mono)",
-            outlineColor: "var(--color-brand)",
-          }}
-          whileHover={{ backgroundColor: "#FF8A5C" }}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3, duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
-        >
-          <WalletIcon size={14} />
-          <span className="hidden sm:inline">Connect</span>
-        </motion.button>
+        {/* Right side -- wallet */}
+        {connected ? (
+          <motion.div
+            className="flex items-center gap-2 rounded-2xl border px-2 py-1.5"
+            style={{
+              borderColor: "var(--color-brand)",
+              backgroundColor: "#000000e6",
+              backdropFilter: "blur(16px)",
+              fontFamily: "var(--font-mono)",
+            }}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3, duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
+          >
+            {isDevnet && devnetWallet && (
+              <span
+                className="hidden px-2 text-[10px] font-bold tracking-wider sm:inline"
+                style={{ color: "#22c55e" }}
+              >
+                {devnetWallet.label}
+              </span>
+            )}
+            {formattedBalance && (
+              <span
+                className="hidden px-2 text-[10px] font-bold tracking-wider sm:inline"
+                style={{ color: "var(--color-olive)" }}
+              >
+                {formattedBalance}
+              </span>
+            )}
+            <span
+              className="rounded-lg px-2.5 py-1.5 text-[10px] font-bold tracking-wider"
+              style={{
+                backgroundColor: "var(--color-brand)",
+                color: "var(--color-surface)",
+              }}
+            >
+              {shortAddress}
+            </span>
+            <motion.button
+              onClick={disconnect}
+              className="rounded-lg px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider"
+              style={{ color: "var(--color-olive-dim)" }}
+              whileHover={{ color: "#ef4444" }}
+            >
+              &times;
+            </motion.button>
+          </motion.div>
+        ) : (
+          <div className="relative">
+            <motion.button
+              onClick={() => isDevnet ? setShowWalletPicker(!showWalletPicker) : connect()}
+              className="flex items-center gap-2 rounded-2xl border px-5 py-2 text-xs font-bold uppercase tracking-[0.15em] transition-[transform,background-color,color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.97]"
+              style={{
+                borderColor: "var(--color-brand)",
+                color: "var(--color-surface)",
+                backgroundColor: "var(--color-brand)",
+                fontFamily: "var(--font-mono)",
+                outlineColor: "var(--color-brand)",
+              }}
+              whileHover={{ backgroundColor: "#FF8A5C" }}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3, duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
+            >
+              <WalletIcon size={14} />
+              <span className="hidden sm:inline">{isDevnet ? "Devnet" : "Connect"}</span>
+            </motion.button>
+
+            {/* Devnet wallet picker dropdown */}
+            <AnimatePresence>
+              {showWalletPicker && isDevnet && (
+                <motion.div
+                  initial={{ opacity: 0, y: -8, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -8, scale: 0.95 }}
+                  transition={{ duration: 0.15 }}
+                  className="absolute right-0 top-full mt-2 w-64 overflow-hidden rounded-xl border"
+                  style={{
+                    borderColor: `${oliveDim}60`,
+                    backgroundColor: "#0b100de6",
+                    backdropFilter: "blur(16px)",
+                    fontFamily: "var(--font-mono)",
+                  }}
+                >
+                  <div
+                    className="px-3 py-2 text-[9px] font-bold uppercase tracking-[0.2em]"
+                    style={{ color: "var(--color-olive-dim)", borderBottom: `1px solid ${oliveDim}30` }}
+                  >
+                    Select devnet wallet
+                  </div>
+                  {devnetWallets.map((w) => (
+                    <button
+                      key={w.stxAddress}
+                      onClick={() => {
+                        connect(w);
+                        setShowWalletPicker(false);
+                      }}
+                      className="flex w-full items-center justify-between px-3 py-2.5 text-left transition-colors hover:bg-white/5"
+                    >
+                      <span className="text-[11px] font-bold" style={{ color: "var(--color-olive)" }}>
+                        {w.label}
+                      </span>
+                      <span className="text-[9px] tracking-wider" style={{ color: "var(--color-olive-dim)" }}>
+                        {w.stxAddress.slice(0, 8)}...
+                      </span>
+                    </button>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        )}
       </nav>
     </MotionConfig>
   );
