@@ -2,16 +2,16 @@
 
 ![alt text](frontend/public/cover.png)
 
-Decentralized perpetual futures exchange on Stacks. Trade BTC with up to 50x leverage using oracle-based execution, settled on Bitcoin.
+Decentralized perpetual futures exchange on Stacks. Trade BTC with up to 50x leverage using oracle-based execution, settled on Bitcoin. The entire system runs on **sBTC** -- traders deposit sBTC as collateral, the vault holds sBTC, PnL settles in sBTC. You never leave Bitcoin.
 
 ## What is this
 
-A peer-to-pool perpetual futures protocol where:
-- **Traders** open long/short positions with leverage at Pyth oracle prices
-- **LPs** deposit into a vault, earn fees from every trade (the vault is counterparty)
-- **Keepers** liquidate underwater positions and earn rewards
+A peer-to-pool perpetual futures protocol built natively on the Bitcoin ecosystem:
+- **Traders** deposit sBTC as collateral, open long/short positions with up to 50x leverage at Pyth oracle prices
+- **LPs** deposit sBTC into the vault, earn 70% of all trading fees (the vault is counterparty to every trade)
+- **Keepers** liquidate underwater positions and earn 1% of collateral as reward
 
-Oracle-based execution (GMX/Jupiter model) -- zero slippage, zero price impact.
+Oracle-based execution (GMX/Jupiter model) -- zero slippage, zero price impact. All collateral and settlements in sBTC with USDCx support for stablecoin margin.
 
 ## Architecture
 
