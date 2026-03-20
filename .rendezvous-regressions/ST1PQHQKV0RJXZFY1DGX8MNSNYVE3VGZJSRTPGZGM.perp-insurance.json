@@ -1,0 +1,15 @@
+{
+  "invariant": [
+    {
+      "seed": 436808132,
+      "numRuns": 10,
+      "timestamp": 1773830287534
+    },
+    {
+      "seed": 152856387,
+      "numRuns": 19,
+      "timestamp": 1773830258280
+    }
+  ],
+  "test": []
+}

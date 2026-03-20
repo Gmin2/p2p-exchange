@@ -1,0 +1,123 @@
+import { motion } from "framer-motion";
+import { GradientCard } from "./GradientCard";
+import AnimatedNumber from "./AnimatedNumber";
+
+const oliveDim = "#4a5340";
+
+export default function PortfolioCards() {
+  return (
+    <div className="grid gap-3 md:grid-cols-3">
+      {/* Positions card */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1, duration: 0.5, ease: [0.23, 1, 0.32, 1] }}
+      >
+        <GradientCard>
+          <div className="p-4">
+            <div className="mb-1 flex items-center gap-2">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                <path d="M2 12L6 4L9 8L14 2" stroke="var(--color-brand)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "var(--color-brand)" }}>
+                Positions
+              </span>
+            </div>
+            <div className="mt-3 text-2xl" style={{ color: "var(--color-olive)" }}>
+              <AnimatedNumber value={30412.3} prefix="$" className="text-2xl" />
+            </div>
+            <div className="mt-1 text-[10px]" style={{ color: "var(--color-olive-dim)" }}>
+              2 open positions
+            </div>
+            <div className="mt-3 flex items-center gap-3">
+              <div>
+                <div className="text-[9px] uppercase" style={{ color: "var(--color-olive-dim)" }}>Collateral</div>
+                <div className="text-[11px] font-bold" style={{ color: "var(--color-olive)" }}>$30,000</div>
+              </div>
+              <div className="h-6 w-px" style={{ backgroundColor: oliveDim + "30" }} />
+              <div>
+                <div className="text-[9px] uppercase" style={{ color: "var(--color-olive-dim)" }}>Unrealized PnL</div>
+                <div className="text-[11px] font-bold" style={{ color: "var(--color-success)" }}>+$412.30</div>
+              </div>
+            </div>
+          </div>
+        </GradientCard>
+      </motion.div>
+
+      {/* Vault card */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.15, duration: 0.5, ease: [0.23, 1, 0.32, 1] }}
+      >
+        <GradientCard>
+          <div className="p-4">
+            <div className="mb-1 flex items-center gap-2">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                <rect x="1.5" y="3" width="13" height="10" rx="1.5" stroke="var(--color-brand)" strokeWidth="1.5" />
+                <circle cx="8" cy="8" r="2.5" stroke="var(--color-brand)" strokeWidth="1.5" />
+              </svg>
+              <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "var(--color-brand)" }}>
+                Vault Deposits
+              </span>
+            </div>
+            <div className="mt-3 text-2xl" style={{ color: "var(--color-olive)" }}>
+              <AnimatedNumber value={10340} prefix="" suffix=" STX" decimals={0} className="text-2xl" />
+            </div>
+            <div className="mt-1 text-[10px]" style={{ color: "var(--color-olive-dim)" }}>
+              10,000 pLP tokens
+            </div>
+            <div className="mt-3 flex items-center gap-3">
+              <div>
+                <div className="text-[9px] uppercase" style={{ color: "var(--color-olive-dim)" }}>LP Price</div>
+                <div className="text-[11px] font-bold" style={{ color: "var(--color-olive)" }}>1.034 STX</div>
+              </div>
+              <div className="h-6 w-px" style={{ backgroundColor: oliveDim + "30" }} />
+              <div>
+                <div className="text-[9px] uppercase" style={{ color: "var(--color-olive-dim)" }}>Pool Share</div>
+                <div className="text-[11px] font-bold" style={{ color: "var(--color-brand)" }}>0.42%</div>
+              </div>
+            </div>
+          </div>
+        </GradientCard>
+      </motion.div>
+
+      {/* Keeper card */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.2, duration: 0.5, ease: [0.23, 1, 0.32, 1] }}
+      >
+        <GradientCard>
+          <div className="p-4">
+            <div className="mb-1 flex items-center gap-2">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                <path d="M8 1L3 9H7.5L6.5 15L13 7H8.5L10 1" stroke="var(--color-brand)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "var(--color-brand)" }}>
+                Keeper Stats
+              </span>
+            </div>
+            <div className="mt-3 text-2xl" style={{ color: "var(--color-olive)" }}>
+              <AnimatedNumber value={142} prefix="" suffix=" STX" decimals={0} className="text-2xl" />
+            </div>
+            <div className="mt-1 text-[10px]" style={{ color: "var(--color-olive-dim)" }}>
+              Total rewards earned
+            </div>
+            <div className="mt-3 flex items-center gap-3">
+              <div>
+                <div className="text-[9px] uppercase" style={{ color: "var(--color-olive-dim)" }}>Liquidations</div>
+                <div className="text-[11px] font-bold" style={{ color: "var(--color-olive)" }}>7</div>
+              </div>
+              <div className="h-6 w-px" style={{ backgroundColor: oliveDim + "30" }} />
+              <div>
+                <div className="text-[9px] uppercase" style={{ color: "var(--color-olive-dim)" }}>Last Action</div>
+                <div className="text-[11px] font-bold" style={{ color: "var(--color-olive-dim)" }}>2h ago</div>
+              </div>
+            </div>
+          </div>
+        </GradientCard>
+      </motion.div>
+    </div>
+  );
+}

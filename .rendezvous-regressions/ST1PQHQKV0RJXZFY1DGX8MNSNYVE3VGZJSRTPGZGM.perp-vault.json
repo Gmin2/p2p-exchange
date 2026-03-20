@@ -1,0 +1,60 @@
+{
+  "invariant": [
+    {
+      "seed": 153270375,
+      "numRuns": 39,
+      "timestamp": 1773830761506
+    },
+    {
+      "seed": -1583087625,
+      "numRuns": 189,
+      "timestamp": 1773830730827
+    },
+    {
+      "seed": -68268675,
+      "numRuns": 165,
+      "timestamp": 1773830669935
+    },
+    {
+      "seed": 1118845731,
+      "numRuns": 34,
+      "timestamp": 1773830654084
+    },
+    {
+      "seed": 1072965033,
+      "numRuns": 13,
+      "timestamp": 1773830607007
+    },
+    {
+      "seed": -255025664,
+      "numRuns": 37,
+      "timestamp": 1773830590580
+    },
+    {
+      "seed": -1889248722,
+      "numRuns": 111,
+      "timestamp": 1773830576815
+    },
+    {
+      "seed": -1852400599,
+      "numRuns": 21,
+      "timestamp": 1773830564104
+    },
+    {
+      "seed": -1215278477,
+      "numRuns": 22,
+      "timestamp": 1773830479378
+    },
+    {
+      "seed": 24017329,
+      "numRuns": 84,
+      "timestamp": 1773830352417
+    },
+    {
+      "seed": 250019606,
+      "numRuns": 16,
+      "timestamp": 1773830248089
+    }
+  ],
+  "test": []
+}
