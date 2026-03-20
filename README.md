@@ -1,5 +1,7 @@
 # PerpStacks
 
+![alt text](frontend/public/cover.png)
+
 Decentralized perpetual futures exchange on Stacks. Trade BTC with up to 50x leverage using oracle-based execution, settled on Bitcoin.
 
 ## What is this
